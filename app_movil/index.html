@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b5e20">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Invernadero Inteligente</title>
+<style>
+  :root { --bg:#f2f6f2; --card:#fff; --texto:#17261a; --suave:#5d6f60; --borde:#dbe5dc;
+          --ok:#2e7d32; --aviso:#ef9a00; --peligro:#c62828; --off:#8a8a8a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1a12; --card:#18261c; --texto:#e8f1e9; --suave:#9db3a1; --borde:#27402d; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--texto); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+         padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { background:#1b5e20; color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:1.1rem; margin:0; }
+  #estadoConexion { font-size:.8rem; display:flex; align-items:center; gap:6px; }
+  .punto { width:10px; height:10px; border-radius:50%; background:var(--off); display:inline-block; }
+  main { padding:14px; max-width:560px; margin:0 auto; display:grid; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--borde); border-radius:16px; padding:14px; }
+  #diagnostico { text-align:center; padding:22px 14px; color:#fff; background:var(--off); transition:background .3s; border:none; }
+  #diagnostico .etq { font-size:.8rem; opacity:.9; text-transform:uppercase; letter-spacing:.06em; }
+  #diagnostico .valor { font-size:1.7rem; font-weight:700; margin:6px 0; }
+  #diagnostico .det { font-size:.85rem; opacity:.95; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .sensor { text-align:center; padding:12px 6px; }
+  .sensor .n { font-size:1.5rem; font-weight:700; }
+  .sensor .u { font-size:.75rem; color:var(--suave); }
+  .sensor .t { font-size:.75rem; color:var(--suave); margin-top:4px; }
+  h2 { font-size:.95rem; margin:0 0 10px; }
+  .botones { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { font:inherit; border:none; border-radius:12px; padding:14px; color:#fff; font-weight:600; cursor:pointer; }
+  .on { background:var(--ok); } .off { background:var(--peligro); } .sec { background:var(--suave); }
+  button:active { transform:scale(.98); }
+  #estadoActuador, .suave { font-size:.8rem; color:var(--suave); margin-top:8px; }
+  .alerta { border-left:5px solid var(--aviso); padding:8px 10px; margin-bottom:8px; background:rgba(239,154,0,.08); border-radius:8px; font-size:.85rem; }
+  .alerta b { display:block; } .alerta small { color:var(--suave); }
+  #banner { position:fixed; top:calc(env(safe-area-inset-top) + 8px); left:10px; right:10px; z-index:10; display:none;
+            background:#fff3cd; color:#533f03; border-radius:12px; padding:12px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+  input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--borde); background:var(--bg); color:var(--texto); font:inherit; }
+  details summary { cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<header>
+  <h1>Invernadero</h1>
+  <div id="estadoConexion"><span id="punto" class="punto"></span><span id="txtConexion">Conectando…</span></div>
+</header>
+<main>
+  <section class="card" id="diagnostico">
+    <div class="etq">Diagnóstico de la IA (Random Forest)</div>
+    <div class="valor" id="diag">Esperando datos…</div>
+    <div class="det" id="detalle">&nbsp;</div>
+  </section>
+
+  <section class="grid">
+    <div class="card sensor"><div class="u">Humedad suelo</div><div class="n"><span id="humedad">--</span><small>%</small></div><div class="t" id="tHum"></div></div>
+    <div class="card sensor"><div class="u">Luz</div><div class="n"><span id="luz">--</span><small>%</small></div></div>
+    <div class="card sensor"><div class="u">Temperatura</div><div class="n"><span id="temp">--</span><small>°C</small></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Control del actuador</h2>
+    <div class="botones">
+      <button class="on" onclick="enviarComando(true)">Encender</button>
+      <button class="off" onclick="enviarComando(false)">Apagar</button>
+    </div>
+    <div id="estadoActuador">Sin comandos enviados.</div>
+  </section>
+
+  <section class="card">
+    <h2>Avisos recientes</h2>
+    <div id="listaAlertas"><div class="suave">Aún no hay avisos.</div></div>
+    <div class="botones" style="margin-top:8px">
+      <button class="sec" id="btnNotif" onclick="activarNotificaciones()">Activar notificaciones</button>
+      <button class="sec" id="btnInstalar" style="display:none" onclick="instalar()">Instalar app</button>
+    </div>
+    <div class="suave" id="infoNotif"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Ajustes</summary>
+      <p class="suave">Si configuraste <code>APP_TOKEN</code> en el servidor, escríbelo aquí.</p>
+      <input id="inputToken" type="password" placeholder="Token de acceso (opcional)">
+      <button class="sec" style="margin-top:8px;width:100%" onclick="guardarToken()">Guardar y reconectar</button>
+      <p class="suave" id="infoServidor"></p>
+    </details>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

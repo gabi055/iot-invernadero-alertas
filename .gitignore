@@ -1,0 +1,19 @@
+
+ # Secretos: NUNCA subir
+.env
+backend/.env
+secrets.h
+
+# Archivos generados
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Base de datos EN VIVO del backend (la copia para analisis va en datos/)
+backend/data/
+
+# Bitacora local de pruebas en curso (las evidencias finales van en evidencias/)
+backend/pruebas_alertas.csv
+backend/tabla_latencia.csv
